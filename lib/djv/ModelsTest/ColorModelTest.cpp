@@ -30,6 +30,82 @@ namespace djv
             _labels();
             _fitToConfig();
             _ocioIndexes();
+            _toneMapped();
+        }
+
+        // A file that is tone mapped already is shown without the
+        // configuration's default view, whether or not OpenColorIO is on,
+        // and what the user chose is kept.
+        void ColorModelTest::_toneMapped()
+        {
+            const ftk::ImageTags tags =
+            {
+                { "Chromaticities", ".64 .33 .3 .6 .15 .06 .3127 .329" },
+                { "Tone Mapped", "Corona" }
+            };
+
+            // Such a picture has been multiplied by its alpha.
+            ftk::ImageOptions imageOptions;
+            imageOptions.alphaBlend = ftk::AlphaBlend::Straight;
+            FTK_CHECK(ftk::AlphaBlend::Premultiplied ==
+                models::ColorModel::getFileImageOptions(imageOptions, "render.0001.exr", tags).alphaBlend);
+            FTK_CHECK(imageOptions ==
+                models::ColorModel::getFileImageOptions(imageOptions, "render.0001.exr", {}));
+            FTK_CHECK(imageOptions ==
+                models::ColorModel::getFileImageOptions(imageOptions, "timeline.otio", tags));
+            imageOptions.alphaBlend = ftk::AlphaBlend::None;
+            FTK_CHECK(imageOptions ==
+                models::ColorModel::getFileImageOptions(imageOptions, "render.0001.exr", tags));
+
+#if defined(TLRENDER_OCIO)
+            const std::string view = "Un-tone-mapped";
+            auto settings = createTestSettings(_context);
+            auto model = models::ColorModel::create(_context, settings);
+            for (const bool enabled : { false, true })
+            {
+                tl::OCIOOptions options = models::ColorModel::getDefaultOCIOOptions();
+                options.enabled = enabled;
+                model->setOCIOOptions(options);
+                options = model->getOCIOOptions();
+
+                model->setActiveFiles({ { "render.0001.exr", tags } });
+                const tl::OCIOOptions file = model->observeFileOCIOOptions()->get();
+                FTK_CHECK(file.enabled);
+                FTK_CHECK(view == file.view);
+                FTK_CHECK(file.input.empty());
+                const tl::OCIOOptions resolved = model->observeResolvedOCIOOptions()->get();
+                FTK_CHECK(resolved.enabled);
+                FTK_CHECK(view == resolved.view);
+                FTK_CHECK(model->resolveInput("render.0001.exr", tags) == resolved.input);
+                FTK_CHECK(resolved.input == model->observeResolvedInputs()->get()[0]);
+                FTK_CHECK(model->observeResolvedInput()->get().find(view) !=
+                    std::string::npos);
+                // An OpenEXR export keeps the linear light unless the user
+                // has turned the color management on.
+                FTK_CHECK(file == model->getExportOCIOOptions("out.0001.png"));
+                FTK_CHECK((enabled ? file : options) ==
+                    model->getExportOCIOOptions("out.0001.EXR"));
+                // What is saved is the user's.
+                FTK_CHECK(options == model->getOCIOOptions());
+
+                // Not a timeline with such a clip, nor any other file.
+                model->setActiveFiles({ { "timeline.otio", tags } });
+                FTK_CHECK(options == model->observeFileOCIOOptions()->get());
+                model->setActiveFiles({ { "render.0001.exr", {} } });
+                FTK_CHECK(options == model->observeFileOCIOOptions()->get());
+            }
+
+            // Another view is the user's choice.
+            model->setActiveFiles({ { "render.0001.exr", tags } });
+            tl::OCIOOptions options = model->getOCIOOptions();
+            options.view = "Raw";
+            for (const bool enabled : { false, true })
+            {
+                options.enabled = enabled;
+                model->setOCIOOptions(options);
+                FTK_CHECK(options == model->observeFileOCIOOptions()->get());
+            }
+#endif // TLRENDER_OCIO
         }
 
         // Choosing a display by its index shows in the data: its index and

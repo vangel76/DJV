@@ -111,7 +111,8 @@ namespace djv
         //! The source ids say which file each source is, in the order the
         //! player has them, for the drawings: the desktop's Files model and
         //! the iPad name them differently. The annotations model may be
-        //! null when the drawings are not burned in.
+        //! null when the drawings are not burned in. The file name is the
+        //! output's, for the color its format holds.
         DJV_MODELS_API ExportRenderOptions getExportRenderOptions(
             const std::shared_ptr<tl::Player>&,
             const std::shared_ptr<ViewportModel>&,
@@ -121,7 +122,8 @@ namespace djv
             const std::vector<std::string>& sourceIds,
             const ftk::Size2I&,
             ftk::ImageType,
-            bool burnAnnotations);
+            bool burnAnnotations,
+            const std::string& fileName);
 
         //! Where an export's frames come from: the timelines a player shows,
         //! the A file's and each compared file's, and how it shows them.

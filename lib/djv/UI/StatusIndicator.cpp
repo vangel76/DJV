@@ -315,7 +315,7 @@ namespace djv
                 });
 
             p.ocioOptionsObserver = ftk::Observer<tl::OCIOOptions>::create(
-                colorModel->observeOCIOOptions(),
+                colorModel->observeFileOCIOOptions(),
                 [this](const tl::OCIOOptions& value)
                 {
                     _p->options.ocio = value;

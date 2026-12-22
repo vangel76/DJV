@@ -9,6 +9,7 @@
 
 #include <ftk/Core/Image.h>
 #include <ftk/Core/Observable.h>
+#include <ftk/Core/RenderOptions.h>
 
 #include <map>
 #include <utility>
@@ -66,6 +67,37 @@ namespace djv
             //! use; observeOCIOOptions() is the settings as the user wrote
             //! them.
             DJV_MODELS_API std::shared_ptr<ftk::IObservable<tl::OCIOOptions> > observeResolvedOCIOOptions() const;
+
+            //! Observe the OpenColorIO options as the user wrote them, but
+            //! with the display and view the active file is shown with.
+            //! These differ for a file that is tone mapped already, which a
+            //! configuration's default view would do a second time: it is
+            //! shown without, with the gamma it was made for, also when
+            //! OpenColorIO is off. A display or view that is not the default
+            //! is the user's choice, and kept.
+            DJV_MODELS_API std::shared_ptr<ftk::IObservable<tl::OCIOOptions> > observeFileOCIOOptions() const;
+
+            //! Get the image options that a file is shown with. An image that
+            //! is a finished picture has been multiplied by its alpha.
+            DJV_MODELS_API static ftk::ImageOptions getFileImageOptions(
+                const ftk::ImageOptions&,
+                const std::string& path,
+                const ftk::ImageTags&);
+
+            //! Get the image options the active file is shown with.
+            DJV_MODELS_API ftk::ImageOptions getFileImageOptions(
+                const ftk::ImageOptions&) const;
+
+            //! Get the OpenColorIO options to export with: the ones the
+            //! active file is shown with. A format that holds linear light is
+            //! given the file's own values, unless the user has turned
+            //! OpenColorIO on.
+            DJV_MODELS_API tl::OCIOOptions getExportOCIOOptions(
+                const std::string& fileName) const;
+
+            //! Observe the active files; see setActiveFiles().
+            DJV_MODELS_API std::shared_ptr<ftk::IObservable<
+                std::vector<std::pair<std::string, ftk::ImageTags> > > > observeActiveFiles() const;
 
             //! Set the files that input color spaces are resolved for --
             //! the active file first, then the compare files -- with the
@@ -125,6 +157,7 @@ namespace djv
             //! Color tool shows something else.
             void _fitToConfig(tl::OCIOOptions&) const;
             void _resolvedUpdate();
+            tl::OCIOOptions _fileOCIOOptions() const;
             tl::OCIOOptions _resolvedOCIOOptions();
             void _logInput(const std::string& path, const std::string& label) const;
             std::string _resolveInput(

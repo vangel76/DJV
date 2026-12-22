@@ -593,7 +593,7 @@ namespace djv
             }
 
             p.ocioOptionsObserver = ftk::Observer<tl::OCIOOptions>::create(
-                app->getColorModel()->observeOCIOOptions(),
+                app->getColorModel()->observeFileOCIOOptions(),
                 [this](const tl::OCIOOptions& value)
                 {
                     auto options = _p->timelineWidget->getDisplayOptions();
@@ -1510,9 +1510,10 @@ namespace djv
                 {
                     auto colorModel = app->getColorModel();
                     auto viewportModel = app->getViewportModel();
-                    p.preview->setImageOptions(viewportModel->getImageOptions());
+                    p.preview->setImageOptions(
+                        colorModel->getFileImageOptions(viewportModel->getImageOptions()));
                     p.preview->setDisplayOptions(viewportModel->getDisplayOptions());
-                    p.preview->setOCIOOptions(colorModel->getOCIOOptions());
+                    p.preview->setOCIOOptions(colorModel->observeFileOCIOOptions()->get());
                     p.preview->setOCIOInputResolver(
                         [colorModel](const std::string& path, const ftk::ImageTags& tags)
                         {

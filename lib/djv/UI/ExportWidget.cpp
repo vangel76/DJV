@@ -770,7 +770,7 @@ namespace djv
                 // management the source pixels pass through, and the
                 // source's description with them.
                 const tl::OCIOOptions ocioOptions =
-                    p.colorModel.lock()->getOCIOOptions();
+                    p.colorModel.lock()->getExportOCIOOptions(job.path.get());
                 if (ocioOptions.enabled &&
                     !ocioOptions.display.empty() &&
                     !ocioOptions.view.empty())
@@ -851,7 +851,8 @@ namespace djv
                     sourceIds,
                     info.size,
                     info.type,
-                    options.burnAnnotations);
+                    options.burnAnnotations,
+                    job.path.get());
 
                 // Told how it ended, for a script that asked for it. A
                 // failure is not put in a dialog: it can come long after

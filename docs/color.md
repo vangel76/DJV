@@ -60,6 +60,19 @@ timeline included, in the **Messages** tool.
 
 **Color > Enable OCIO** (<kbd>Ctrl+N</kbd>) turns the OCIO section on and off.
 
+### Corona renders
+
+An OpenEXR or CXR file rendered with Corona is a finished picture in linear
+light: the frame buffer's tone mapping has been applied to it. DJV shows it as
+the frame buffer does, with the **Un-tone-mapped** view on a gamma 2.2 display
+and its alpha as premultiplied, also when OCIO is off. The default view would
+tone map it a second time. A display or view other than the configuration's
+default is kept: choose the **Raw** view to see the linear values.
+
+The A file decides how the files it is compared with are shown. Exporting to
+OpenEXR with OCIO off keeps the linear values; other formats are exported as
+shown.
+
 ## LUT
 
 ![LUT](assets/color-lut.svg)

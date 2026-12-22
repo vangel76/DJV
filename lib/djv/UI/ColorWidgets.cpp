@@ -48,7 +48,7 @@ namespace djv
             // its own lists, of what it writes.
             const std::set<std::string> ocioExts =
             {
-                ".avi", ".avif", ".bmp", ".cin", ".dpx", ".exr", ".hdr",
+                ".avi", ".avif", ".bmp", ".cin", ".cxr", ".dpx", ".exr", ".hdr",
                 ".heic", ".jpeg", ".jpg", ".jxl", ".m4v", ".mkv", ".mov",
                 ".mp4", ".mxf", ".png", ".psd", ".sgi", ".tga", ".tif",
                 ".tiff", ".webm", ".webp"

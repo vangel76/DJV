@@ -40,6 +40,7 @@
 <h1>File formats</h1>
 <div class="toc">
 <ul>
+<li><a href="#corona-cxr">Corona CXR</a></li>
 <li><a href="#ffmpeg">FFmpeg</a></li>
 <li><a href="#partial-image-sequences">Partial image sequences</a></li>
 <li><a href="#image-sequences-with-audio">Image sequences with audio</a></li>
@@ -50,9 +51,13 @@
 </ul>
 </div>
 <p>DJV ships with support for the following formats:</p>
-<ul><li>Images and image sequences: Cineon, DPX, JPEG, OpenEXR, PNG, PPM, Radiance HDR, SGI, TGA, BMP, TIFF, WebP (still and animated); HEIC and HEIF on macOS</li><li>Movie codecs: MJPEG, MPEG-2, MPEG-4, AV1, VP9, APV, CineForm, GIF</li><li>Audio codecs: FLAC, MP3, WAV</li><li>Timelines: OTIO, OTIOZ</li><li>Experimental: USD</li></ul>
+<ul><li>Images and image sequences: Cineon, DPX, JPEG, OpenEXR, Corona CXR, PNG, PPM, Radiance HDR, SGI, TGA, BMP, TIFF, WebP (still and animated); HEIC and HEIF on macOS</li><li>Movie codecs: MJPEG, MPEG-2, MPEG-4, AV1, VP9, APV, CineForm, GIF</li><li>Audio codecs: FLAC, MP3, WAV</li><li>Timelines: OTIO, OTIOZ</li><li>Experimental: USD</li></ul>
 <p>Different formats may be available depending on how DJV was built, or by using an external FFmpeg command.</p>
 <div class="note">These are the formats DJV reads. For the formats DJV writes, see <a href="export.html">Exporting files</a>. For opening files and moving between them, see <a href="files.html">Files</a>.</div>
+<h2 id="corona-cxr">Corona CXR</h2>
+<p>A CXR file holds a render as it was before the Corona frame buffer's post processing, with the settings of the frame buffer. The first layer, <strong>Beauty</strong>, is the render with these applied: denoising, color mapping, bloom and glare, sharpening and blurring, and chromatic aberration. The render elements follow as layers of their own.</p>
+<p>Some settings are not applied: the light mix, LUTs, automatic exposure, and the lens effects' dust, scratches, gratings, and custom apertures. The <strong>Info</strong> tool lists the ones a file uses under <strong>Not Applied</strong>.</p>
+<p>The files are large, and each frame is read whole whichever layer is shown. Playback is smooth once the frames are in the cache.</p>
 <h2 id="ffmpeg">FFmpeg</h2>
 <p>The FFmpeg plugin provides support for movie and audio files. Only a limited set of codecs is enabled in the open source packages; anything the packaged FFmpeg cannot decode is read with an external FFmpeg command instead, or you can build from source.</p>
 <p>A file that carries each audio channel as its own mono stream, as broadcast MXF does, is read as one track with a channel per stream. The <strong>Merge mono audio</strong> setting in the <strong>FFmpeg</strong> section of the <strong>Settings</strong> tool turns this off, so only the first stream plays.</p>

@@ -589,6 +589,11 @@ struct djv_models
             }
         }
         colorModel->setActiveFiles(files);
+        for (tl_view* view : views())
+        {
+            tl::c::setImageOptions(
+                view, colorModel->getFileImageOptions(viewportModel->getImageOptions()));
+        }
     }
 
     void framesUpdate()
@@ -729,7 +734,8 @@ struct djv_models
                 return colorModel->resolveInput(path, tags);
             });
         tl::c::setLUTOptions(view, colorModel->getLUTOptions());
-        tl::c::setImageOptions(view, viewportModel->getImageOptions());
+        tl::c::setImageOptions(
+            view, colorModel->getFileImageOptions(viewportModel->getImageOptions()));
         tl::c::setDisplayOptions(view, viewportModel->getDisplayOptions());
         tl::c::setBackgroundOptions(view, viewportModel->getBackgroundOptions());
         tl::c::setForegroundOptions(view, viewportModel->getForegroundOptions());
@@ -863,7 +869,7 @@ djv_models* djv_models_create(tl_engine* engine, const char* settingsPath)
         {
             for (tl_view* view : out->views())
             {
-                tl::c::setImageOptions(view, value);
+                tl::c::setImageOptions(view, out->colorModel->getFileImageOptions(value));
             }
             ++out->generation;
         });
@@ -1374,7 +1380,7 @@ size_t djv_status_get_count(djv_models* models)
     options.display = models->viewportModel->getDisplayOptions();
     options.foreground = models->viewportModel->getForegroundOptions();
     options.aspectRatio = models->viewportModel->getAspectRatioOptions();
-    options.ocio = models->colorModel->getOCIOOptions();
+    options.ocio = models->colorModel->observeFileOCIOOptions()->get();
     options.lut = models->colorModel->getLUTOptions();
     options.audioOffset = models->audioModel->getSyncOffset();
     options.audioChannel = models->filesModel->getAudioChannel();
