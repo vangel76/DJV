@@ -1,0 +1,107 @@
+# Builds DJV once on Windows, runs the tests of DJV and tlRender, and keeps the
+# program as a download of the run. For every branch that is pushed, and by
+# hand from the Actions tab.
+name: Windows
+
+on:
+  push:
+    branches: ['**']
+    paths-ignore:
+      - 'docs/**'
+      - '*.md'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A new push makes the run of the one before pointless.
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 240
+
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: 4
+
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        path: djv
+        submodules: recursive
+
+    # The installed dependencies are cached, keyed on what decides them; on a
+    # hit their build is skipped.
+    - name: Restore dependencies
+      id: deps
+      uses: actions/cache/restore@v4
+      with:
+        path: install-Release
+        key: deps-${{ runner.os }}-${{ runner.arch }}-Release-ci-windows-all-${{ hashFiles('djv/deps/tlRender/deps/ftk/etc/SuperBuild/**', 'djv/deps/tlRender/etc/SuperBuild/**', 'djv/etc/Config/**', 'djv/etc/Windows/sbuild.bat') }}
+
+    - uses: actions/setup-python@v6
+      with:
+        python-version: '3.12'
+    - uses: ilammy/setup-nasm@v1
+      if: steps.deps.outputs.cache-hit != 'true'
+    - uses: msys2/setup-msys2@v2
+      if: steps.deps.outputs.cache-hit != 'true'
+      id: msys2
+      with:
+        msystem: MSYS
+        install: diffutils make nasm pkgconf
+
+    # Any spaces before the ">>" would be part of the path.
+    - name: Setup environment
+      shell: cmd
+      run: |
+        echo %CD%\install-Release\bin>> %GITHUB_PATH%
+        echo %CD%\install-Release\lib>> %GITHUB_PATH%
+
+    - name: Build dependencies
+      if: steps.deps.outputs.cache-hit != 'true'
+      shell: cmd
+      env:
+        SBUILD_STAGES: deps
+        MSYS_INSTALL_PATH: ${{ steps.msys2.outputs.msys2-location }}
+      run: |
+        djv\etc\Windows\sbuild.bat djv Release ci-windows-all
+
+    # Saved before the project is installed into the same directory, so that
+    # the cache holds only the dependencies.
+    - name: Save dependencies
+      if: steps.deps.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: install-Release
+        key: ${{ steps.deps.outputs.cache-primary-key }}
+
+    - name: Build
+      shell: cmd
+      env:
+        SBUILD_STAGES: project
+      run: |
+        djv\etc\Windows\sbuild.bat djv Release ci-windows-all
+
+    # Before the tests, so that the program is there to try when one fails.
+    - name: Package
+      shell: cmd
+      run: |
+        cd build-Release
+        cpack -G ZIP -C Release
+
+    - uses: actions/upload-artifact@v7
+      with:
+        name: DJV-Windows
+        path: build-Release\djv-*.zip
+        retention-days: 14
+        if-no-files-found: error
+
+    - name: Run tests
+      shell: cmd
+      run: |
+        cd build-Release
+        ctest -j4 --output-on-failure --timeout 600 -C Release
