@@ -23,6 +23,7 @@ namespace djv
             tl::HDR_EOTF modelHDRTransfer = tl::HDR_EOTF::SDR;
             size_t videoFramesSize = 0;
             std::vector<std::string> ocioInputs;
+            std::vector<std::pair<std::string, ftk::ImageTags> > activeFiles;
             ftk::ImageOptions imageOptions;
             tl::DisplayOptions displayOptions;
             std::function<void(void)> changedCallback;
@@ -30,6 +31,8 @@ namespace djv
             std::shared_ptr<ftk::Observer<tl::CompareOptions> > compareOptionsObserver;
             std::shared_ptr<ftk::Observer<tl::OCIOOptions> > ocioOptionsObserver;
             std::shared_ptr<ftk::Observer<std::vector<std::string> > > resolvedInputsObserver;
+            std::shared_ptr<ftk::Observer<
+                std::vector<std::pair<std::string, ftk::ImageTags> > > > activeFilesObserver;
             std::shared_ptr<ftk::Observer<tl::LUTOptions> > lutOptionsObserver;
             std::shared_ptr<ftk::Observer<ftk::ImageOptions> > imageOptionsObserver;
             std::shared_ptr<ftk::Observer<tl::DisplayOptions> > displayOptionsObserver;
@@ -65,7 +68,7 @@ namespace djv
             // that resolves nothing falls back to what the user chose
             // rather than to whatever the active file resolved to.
             p.ocioOptionsObserver = ftk::Observer<tl::OCIOOptions>::create(
-                colorModel->observeOCIOOptions(),
+                colorModel->observeFileOCIOOptions(),
                 [this](const tl::OCIOOptions& value)
                 {
                     if (auto viewport = _p->viewport.lock())
@@ -81,6 +84,15 @@ namespace djv
                 [this](const std::vector<std::string>& value)
                 {
                     _p->ocioInputs = value;
+                    _videoUpdate();
+                });
+
+            p.activeFilesObserver = ftk::Observer<
+                std::vector<std::pair<std::string, ftk::ImageTags> > >::create(
+                colorModel->observeActiveFiles(),
+                [this](const std::vector<std::pair<std::string, ftk::ImageTags> >& value)
+                {
+                    _p->activeFiles = value;
                     _videoUpdate();
                 });
 
@@ -198,7 +210,7 @@ namespace djv
             if (viewport && colorModel)
             {
                 viewport->setOCIOOptions(models::applyDisplayColor(
-                    colorModel->getOCIOOptions(),
+                    colorModel->observeFileOCIOOptions()->get(),
                     p.displayColor));
             }
             _changed();
@@ -249,7 +261,12 @@ namespace djv
             std::vector<tl::DisplayOptions> displayOptions;
             for (size_t i = 0; i < p.videoFramesSize; ++i)
             {
-                imageOptions.push_back(p.imageOptions);
+                imageOptions.push_back(i < p.activeFiles.size() ?
+                    models::ColorModel::getFileImageOptions(
+                        p.imageOptions,
+                        p.activeFiles[i].first,
+                        p.activeFiles[i].second) :
+                    p.imageOptions);
                 displayOptions.push_back(p.displayOptions);
                 displayOptions.back().ocioInput =
                     i < p.ocioInputs.size() ? p.ocioInputs[i] : std::string();

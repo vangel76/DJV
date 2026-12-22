@@ -20,6 +20,7 @@
 
 #include <tlRender/UI/ThumbnailSystem.h>
 #include <tlRender/Timeline/CompareOptions.h>
+#include <tlRender/Timeline/System.h>
 #include <tlRender/Timeline/Util.h>
 #include <tlRender/IO/Plugin.h>
 #include <tlRender/IO/System.h>
@@ -916,8 +917,29 @@ namespace djv
             }
 #endif // __GLIBC__
 
+            // The timelines of the closed files are let go of in the
+            // background: closing one can take a while, and nothing waits.
+            // The references here go first, so that the one the system has
+            // is the last.
+            auto closed = std::make_shared<std::vector<std::shared_ptr<tl::Timeline> > >();
+            for (auto& timeline : p.timelines)
+            {
+                if (timeline &&
+                    std::find(timelines.begin(), timelines.end(), timeline) == timelines.end())
+                {
+                    closed->push_back(std::move(timeline));
+                }
+            }
             p.files = files;
             p.timelines = timelines;
+            if (!closed->empty())
+            {
+                _context->getSystem<tl::System>()->release(
+                    [closed = std::move(closed)]() mutable
+                    {
+                        closed.reset();
+                    });
+            }
             _colorModelUpdate();
 
             // A file that could not be opened should not sit in the tab bar
@@ -1268,6 +1290,7 @@ namespace djv
                                 tl::PlayerOptions playerOptions;
                                 playerOptions.audioDevice = p.audioModel->getDevice();
                                 playerOptions.cache = p.settingsModel->getCache();
+                                playerOptions.backgroundRelease = true;
                                 playerOptions.audioBufferFrameCount =
                                     p.settingsModel->getAudio().bufferFrameCount;
 #if defined(__APPLE__) && TARGET_OS_IPHONE

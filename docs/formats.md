@@ -2,8 +2,9 @@
 
 DJV ships with support for the following formats:
 
-- Images and image sequences: Cineon, DPX, JPEG, OpenEXR, PNG, PPM, Radiance
-  HDR, SGI, TGA, BMP, TIFF, WebP (still and animated); HEIC and HEIF on macOS
+- Images and image sequences: Cineon, DPX, JPEG, OpenEXR, Corona CXR, PNG, PPM,
+  Radiance HDR, SGI, TGA, BMP, TIFF, WebP (still and animated); HEIC and HEIF on
+  macOS
 - Movie codecs: MJPEG, MPEG-2, MPEG-4, AV1, VP9, APV, CineForm, GIF
 - Audio codecs: FLAC, MP3, WAV
 - Timelines: OTIO, OTIOZ
@@ -16,6 +17,21 @@ an external FFmpeg command.
 > These are the formats DJV reads. For the formats DJV writes, see
 > [Exporting files](export.html). For opening files and moving between them, see
 > [Files](files.html).
+
+## Corona CXR
+
+A CXR file holds a render as it was before the Corona frame buffer's post
+processing, with the settings of the frame buffer. The first layer, **Beauty**,
+is the render with these applied: denoising, color mapping, bloom and glare,
+sharpening and blurring, and chromatic aberration. The render elements follow
+as layers of their own.
+
+Some settings are not applied: the light mix, LUTs, automatic exposure, and the
+lens effects' dust, scratches, gratings, and custom apertures. The **Info** tool
+lists the ones a file uses under **Not Applied**.
+
+The files are large, and each frame is read whole whichever layer is shown.
+Playback is smooth once the frames are in the cache.
 
 ## FFmpeg
 

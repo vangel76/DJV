@@ -92,6 +92,13 @@ namespace djv
                 }
 #endif // TLRENDER_OCIO
             }
+
+            bool isToneMapped(const std::string& path, const ftk::ImageTags& tags)
+            {
+                // The tags of a timeline are borrowed from one of its clips.
+                const std::string ext = ftk::toLower(ftk::Path(path).getExt());
+                return tags.count("Tone Mapped") && ext != ".otio" && ext != ".otioz";
+            }
         }
 
         struct ColorModel::Private
@@ -99,13 +106,15 @@ namespace djv
             std::weak_ptr<ftk::LogSystem> logSystem;
             std::shared_ptr<ftk::Settings> settings;
             std::shared_ptr<ftk::Observable<tl::OCIOOptions> > ocioOptions;
+            std::shared_ptr<ftk::Observable<tl::OCIOOptions> > fileOCIOOptions;
             std::shared_ptr<ftk::Observable<tl::OCIOOptions> > resolvedOCIOOptions;
             std::shared_ptr<ftk::Observable<std::string> > resolvedInput;
             std::shared_ptr<ftk::Observable<std::string> > resolvedInputAlways;
             std::string resolvedInputAlwaysLabel;
             std::shared_ptr<ftk::Observable<tl::LUTOptions> > lutOptions;
             std::shared_ptr<ftk::Observable<std::map<std::string, std::string> > > extColorSpaces;
-            std::vector<std::pair<std::string, ftk::ImageTags> > activeFiles;
+            std::shared_ptr<ftk::Observable<
+                std::vector<std::pair<std::string, ftk::ImageTags> > > > activeFiles;
             std::shared_ptr<ftk::Observable<std::vector<std::string> > > resolvedInputs;
             // Set beside the resolved options: the input color space and
             // where it came from, for display.
@@ -146,6 +155,10 @@ namespace djv
             std::map<std::string, std::string> extColorSpaces;
             p.settings->getT(settingsKeys::colorOCIOExtColorSpaces, extColorSpaces);
             p.extColorSpaces = ftk::Observable<std::map<std::string, std::string> >::create(extColorSpaces);
+            p.activeFiles = ftk::Observable<
+                std::vector<std::pair<std::string, ftk::ImageTags> > >::create();
+            p.fileOCIOOptions = ftk::Observable<tl::OCIOOptions>::create(
+                _fileOCIOOptions());
             p.resolvedOCIOOptions = ftk::Observable<tl::OCIOOptions>::create(
                 _resolvedOCIOOptions());
             p.resolvedInput = ftk::Observable<std::string>::create(
@@ -244,11 +257,53 @@ namespace djv
             const std::vector<std::pair<std::string, ftk::ImageTags> >& value)
         {
             FTK_P();
-            if (value != p.activeFiles)
+            if (value != p.activeFiles->get())
             {
-                p.activeFiles = value;
+                p.activeFiles->setIfChanged(value);
                 _resolvedUpdate();
             }
+        }
+
+        std::shared_ptr<ftk::IObservable<
+            std::vector<std::pair<std::string, ftk::ImageTags> > > > ColorModel::observeActiveFiles() const
+        {
+            return _p->activeFiles;
+        }
+
+        std::shared_ptr<ftk::IObservable<tl::OCIOOptions> > ColorModel::observeFileOCIOOptions() const
+        {
+            return _p->fileOCIOOptions;
+        }
+
+        ftk::ImageOptions ColorModel::getFileImageOptions(
+            const ftk::ImageOptions& value,
+            const std::string& path,
+            const ftk::ImageTags& tags)
+        {
+            ftk::ImageOptions out = value;
+            if (ftk::AlphaBlend::Straight == out.alphaBlend && isToneMapped(path, tags))
+            {
+                out.alphaBlend = ftk::AlphaBlend::Premultiplied;
+            }
+            return out;
+        }
+
+        ftk::ImageOptions ColorModel::getFileImageOptions(
+            const ftk::ImageOptions& value) const
+        {
+            const auto& files = _p->activeFiles->get();
+            return !files.empty() ?
+                getFileImageOptions(value, files[0].first, files[0].second) :
+                value;
+        }
+
+        tl::OCIOOptions ColorModel::getExportOCIOOptions(const std::string& fileName) const
+        {
+            FTK_P();
+            const std::string ext = ftk::toLower(ftk::Path(fileName).getExt());
+            return !p.ocioOptions->get().enabled && (".exr" == ext || ".hdr" == ext) ?
+                p.ocioOptions->get() :
+                p.fileOCIOOptions->get();
         }
 
         std::string ColorModel::resolveInput(
@@ -313,32 +368,79 @@ namespace djv
         void ColorModel::_resolvedUpdate()
         {
             FTK_P();
+            p.fileOCIOOptions->setIfChanged(_fileOCIOOptions());
             p.resolvedOCIOOptions->setIfChanged(_resolvedOCIOOptions());
             p.resolvedInput->setIfChanged(p.resolvedInputLabel);
             p.resolvedInputAlways->setIfChanged(p.resolvedInputAlwaysLabel);
 
             // One resolution per active file, for the per item display
             // options; all empty when the user chose an input themselves.
-            const tl::OCIOOptions& options = p.ocioOptions->get();
-            std::vector<std::string> inputs(p.activeFiles.size());
+            const tl::OCIOOptions& options = p.fileOCIOOptions->get();
+            std::vector<std::string> inputs(p.activeFiles->get().size());
             if (options.enabled && options.input.empty())
             {
-                for (size_t i = 0; i < p.activeFiles.size(); ++i)
+                for (size_t i = 0; i < p.activeFiles->get().size(); ++i)
                 {
                     inputs[i] = _resolveInput(
-                        p.activeFiles[i].first,
-                        p.activeFiles[i].second,
+                        p.activeFiles->get()[i].first,
+                        p.activeFiles->get()[i].second,
                         nullptr);
                 }
             }
             p.resolvedInputs->setIfChanged(inputs);
         }
 
+        tl::OCIOOptions ColorModel::_fileOCIOOptions() const
+        {
+            FTK_P();
+            tl::OCIOOptions out = p.ocioOptions->get();
+#if defined(TLRENDER_OCIO)
+            const auto& files = p.activeFiles->get();
+            if (p.ocioConfig &&
+                (out.enabled || out.input.empty()) &&
+                !files.empty() &&
+                isToneMapped(files[0].first, files[0].second))
+            {
+                const auto same = [](const std::string& a, const char* b)
+                {
+                    return b && a == b;
+                };
+                const char* display = p.ocioConfig->getDefaultDisplay();
+                if (same(out.display, display) &&
+                    same(out.view, p.ocioConfig->getDefaultView(display)))
+                {
+                    // The names in the OpenColorIO configurations. One without
+                    // them is left as it is.
+                    const std::string view = "Un-tone-mapped";
+                    for (const std::string& i : {
+                        std::string("Gamma 2.2 Rec.709 - Display"),
+                        out.display })
+                    {
+                        for (int j = 0; j < p.ocioConfig->getNumViews(i.c_str()); ++j)
+                        {
+                            if (same(view, p.ocioConfig->getView(i.c_str(), j)))
+                            {
+                                // Linear light has to be encoded for the
+                                // display, whether or not the user has
+                                // turned OpenColorIO on.
+                                out.enabled = true;
+                                out.display = i;
+                                out.view = view;
+                                return out;
+                            }
+                        }
+                    }
+                }
+            }
+#endif // TLRENDER_OCIO
+            return out;
+        }
+
         tl::OCIOOptions ColorModel::_resolvedOCIOOptions()
         {
             FTK_P();
             p.resolvedInputLabel = std::string();
-            tl::OCIOOptions out = p.ocioOptions->get();
+            tl::OCIOOptions out = _fileOCIOOptions();
             // An empty input color space means automatic: it is resolved
             // for the active file. Resolved whether or not OpenColorIO is
             // on -- the input is a fact about the file, and an output that
@@ -348,13 +450,13 @@ namespace djv
             // nothing to transform from. Disabled options change nothing
             // else: the render ignores them.
             if (out.input.empty() &&
-                !p.activeFiles.empty() &&
-                !p.activeFiles[0].first.empty())
+                !p.activeFiles->get().empty() &&
+                !p.activeFiles->get()[0].first.empty())
             {
                 std::string label;
                 const std::string input = _resolveInput(
-                    p.activeFiles[0].first,
-                    p.activeFiles[0].second,
+                    p.activeFiles->get()[0].first,
+                    p.activeFiles->get()[0].second,
                     &label);
                 if (!input.empty())
                 {
@@ -369,7 +471,11 @@ namespace djv
                 if (out.enabled)
                 {
                     p.resolvedInputLabel = label;
-                    _logInput(p.activeFiles[0].first, label);
+                    if (out.view != p.ocioOptions->get().view)
+                    {
+                        p.resolvedInputLabel += ", " + out.view;
+                    }
+                    _logInput(p.activeFiles->get()[0].first, label);
                 }
                 p.resolvedInputAlwaysLabel = label;
             }

@@ -12,6 +12,12 @@ Changes:
   playhead is decoded with several threads.
 * An image sequence setting reads every 2nd or 4th scan line of OpenEXR files
   compressed with None, RLE, or ZIPS, for faster playback.
+* Corona CXR files can be opened, with the frame buffer's post processing
+  applied.
+* Corona renders are shown with the frame buffer's colors.
+* Thumbnails of images are made faster, and without FFmpeg.
+* Closing a file no longer waits for the frames being read or for its memory to
+  be freed.
 
 Fixes:
 * Fix for straight alpha read as premultiplied from PNG, TIFF, and other image

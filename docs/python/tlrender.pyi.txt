@@ -3381,6 +3381,15 @@ class PlayerOptions:
     @currentTime.setter
     def currentTime(self, arg: opentimelineio.opentime.RationalTime | None, /) -> None: ...
 
+    @property
+    def backgroundRelease(self) -> bool:
+        """
+        Whether the frames in the cache, and the timeline when the player is the last to hold it, are let go of in the background when the player is destroyed; see System::release(). Otherwise both are gone when the destructor returns.
+        """
+
+    @backgroundRelease.setter
+    def backgroundRelease(self, arg: bool, /) -> None: ...
+
     def __eq__(self, arg: PlayerOptions, /) -> bool: ...
 
     def __ne__(self, arg: PlayerOptions, /) -> bool: ...

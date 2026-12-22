@@ -107,7 +107,8 @@ namespace djv
             const std::vector<std::string>& sourceIds,
             const ftk::Size2I& size,
             ftk::ImageType type,
-            bool burnAnnotations)
+            bool burnAnnotations,
+            const std::string& fileName)
         {
             ExportRenderOptions out;
             out.info.size = size;
@@ -126,7 +127,7 @@ namespace djv
 
             // The color as the viewport shows it: each file's resolved input
             // color space, and the same per layer resolution.
-            out.ocioOptions = colorModel->getOCIOOptions();
+            out.ocioOptions = colorModel->getExportOCIOOptions(fileName);
             out.lutOptions = colorModel->getLUTOptions();
             out.imageOptions = std::vector<ftk::ImageOptions>(
                 infos.size(),
@@ -134,6 +135,12 @@ namespace djv
             out.displayOptions = std::vector<tl::DisplayOptions>(
                 infos.size(),
                 displayOptions);
+            const auto& activeFiles = colorModel->observeActiveFiles()->get();
+            for (size_t i = 0; i < out.imageOptions.size() && i < activeFiles.size(); ++i)
+            {
+                out.imageOptions[i] = ColorModel::getFileImageOptions(
+                    out.imageOptions[i], activeFiles[i].first, activeFiles[i].second);
+            }
             const auto resolvedInputs = colorModel->observeResolvedInputs()->get();
             for (size_t i = 0; i < out.displayOptions.size() && i < resolvedInputs.size(); ++i)
             {
@@ -386,7 +393,7 @@ namespace djv
             tl::IOInfo outputInfo;
             outputInfo.video.push_back(info);
             outputInfo.videoTime = OTIO_NS::TimeRange(time, OTIO_NS::RationalTime(1.0, time.rate()));
-            const tl::OCIOOptions& ocioOptions = colorModel->getOCIOOptions();
+            const tl::OCIOOptions ocioOptions = colorModel->getExportOCIOOptions(path.get());
             if (ocioOptions.enabled && !ocioOptions.display.empty() && !ocioOptions.view.empty())
             {
                 const ftk::ImageTags colorTags = tl::getDisplayColorTags(ocioOptions, true);
@@ -415,7 +422,8 @@ namespace djv
                     sourceIds,
                     info.size,
                     info.type,
-                    burnAnnotations));
+                    burnAnnotations,
+                    path.get()));
             // The file is written with the name given. A name that ends in
             // a number, as one ending in the time does, would otherwise be
             // taken for a frame of a sequence, and the number replaced with
