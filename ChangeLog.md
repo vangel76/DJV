@@ -8,6 +8,10 @@ Changes:
   opened.
 * More image sequence frames are read at once by default on machines with more
   than sixteen processor threads.
+* OpenEXR frames show sooner when playback is stopped: the frame at the
+  playhead is decoded with several threads.
+* An image sequence setting reads every 2nd or 4th scan line of OpenEXR files
+  compressed with None, RLE, or ZIPS, for faster playback.
 
 Fixes:
 * Fix for straight alpha read as premultiplied from PNG, TIFF, and other image
@@ -22,6 +26,10 @@ Fixes:
   small (#1006).
 * Fix for the clipping warning not marking pure black and white at its default
   levels (#1007).
+* Fix for image sequence playback stalling when frames are read slower than
+  they play.
+* Fix for a crash reading an OpenEXR file whose data window lies beside its
+  display window.
 
 ## 3.8.0
 

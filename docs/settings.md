@@ -20,7 +20,12 @@ The **Settings** tool is divided into collapsible sections:
   [File formats](formats.html#partial-image-sequences)), and **I/O threads**,
   how many frames are read at once. The default is one for each processor thread
   up to eight, and on larger machines half of them, up to sixteen. Lower it for
-  a slow disk or network drive.
+  a slow disk or network drive. **Scan lines** reads only every 2nd or 4th line
+  of OpenEXR files compressed with None, RLE, or ZIPS, and repeats it over the
+  others, so that large frames keep up in playback at a lower vertical
+  resolution. A frame read while playback is stopped on it is read whole, as
+  are the frames of an export (a stored comparison frame stays as it was
+  stored); frames already cached are shown as they were read.
 - **OTIO** — How the spatial coordinates in OTIO files are used to size and
   position images, and whether to enable workarounds for timelines that do not
   conform exactly to specification (see

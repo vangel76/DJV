@@ -27,6 +27,7 @@ namespace djv
             void _shortcuts();
             void _defaultShortcuts();
             void _readThreads();
+            void _lineStep();
         };
     }
 }
