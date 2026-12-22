@@ -1,11 +1,11 @@
 # Builds DJV once on Windows, runs the tests of DJV and tlRender, and keeps the
-# program as a download of the run. For every branch that is pushed, and by
-# hand from the Actions tab.
+# program as a download of the run. For pull requests, and by hand from the
+# Actions tab: run by hand on main, it fills the cache of dependencies that
+# all pull requests can read.
 name: Windows
 
 on:
-  push:
-    branches: ['**']
+  pull_request:
     paths-ignore:
       - 'docs/**'
       - '*.md'
