@@ -1,5 +1,5 @@
 # Builds DJV once on Windows, runs the tests of DJV and tlRender, and keeps the
-# program as a download of the run. For pull requests, and by hand from the
+# program as downloads of the run: a zip and an installer. For pull requests, and by hand from the
 # Actions tab: run by hand on main, it fills the cache of dependencies that
 # all pull requests can read.
 name: Windows
@@ -90,13 +90,24 @@ jobs:
     - name: Package
       shell: cmd
       run: |
+        winget install NSIS.NSIS --accept-package-agreements --accept-source-agreements --disable-interactivity
+        rem Set here, not in the config, which decides the dependency cache.
+        cmake -DDJV_WINDOWS_PACKAGE=ON build-Release
+        if errorlevel 1 exit /b 1
         cd build-Release
-        cpack -G ZIP -C Release
+        cpack -G "ZIP;NSIS" -C Release
 
     - uses: actions/upload-artifact@v7
       with:
         name: DJV-Windows
         path: build-Release\djv-*.zip
+        retention-days: 14
+        if-no-files-found: error
+
+    - uses: actions/upload-artifact@v7
+      with:
+        name: DJV-Windows-Installer
+        path: build-Release\djv-*.exe
         retention-days: 14
         if-no-files-found: error
 
